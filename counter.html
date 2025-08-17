@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<title>Click Counter</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 10px;
+  }
+  canvas {
+    border: 1px solid #000;
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .controls {
+    margin-top: 10px;
+  }
+  button {
+    padding: 8px 16px;
+    margin-right: 5px;
+    border: none;
+    background-color: #ccc;
+    color: #000;
+    cursor: pointer;
+    font-size: 16px;
+  }
+  button.active-red {
+    background-color: red;
+    color: white;
+  }
+  button.active-green {
+    background-color: green;
+    color: white;
+  }
+  #filePath {
+    display: block;
+    word-break: break-all;
+    margin-top: 5px;
+  }
+  #counters, #product {
+    margin-top: 10px;
+    font-size: 18px;
+  }
+  #sizeDisplay {
+    display: inline-block;
+    vertical-align: middle;
+    margin-left: 10px;
+  }
+</style>
+</head>
+<body>
+
+<h1>Click Counter</h1>
+
+<canvas id="myCanvas"></canvas>
+
+<div class="controls">
+  <label for="fileInput">Bild auswählen:</label>
+  <input type="file" id="fileInput" accept="image/*"><br>
+  <span id="filePath"></span><br>
+
+  <button id="redBtn" class="active-red">Rot</button>
+  <button id="greenBtn">Grün</button><br><br>
+
+  Punktgröße: <input type="range" id="sizeSlider" min="1" max="50" value="10">
+  <span id="sizeDisplay">
+    <canvas id="sizeCanvas" width="50" height="50"></canvas>
+  </span>
+</div>
+
+<div id="counters">
+  <span id="counterRed">Klicks Rot: 0</span><br>
+  <span id="counterGreen">Klicks Grün: 0</span>
+</div>
+<div id="product">Produkt: 0</div>
+
+<script>
+let canvas = document.getElementById('myCanvas');
+let ctx = canvas.getContext('2d');
+
+let img = null;
+let imgWidth = 0;
+let imgHeight = 0;
+
+let pointsRed = [];
+let pointsGreen = [];
+let clicksRed = 0;
+let clicksGreen = 0;
+
+let activeColor = 'red';
+const sizeSlider = document.getElementById('sizeSlider');
+const counterRed = document.getElementById('counterRed');
+const counterGreen = document.getElementById('counterGreen');
+const productDiv = document.getElementById('product');
+
+const redBtn = document.getElementById('redBtn');
+const greenBtn = document.getElementById('greenBtn');
+
+const fileInput = document.getElementById("fileInput");
+const filePathSpan = document.getElementById("filePath");
+
+const sizeCanvas = document.getElementById("sizeCanvas");
+const sizeCtx = sizeCanvas.getContext("2d");
+
+function drawSizePreview() {
+  sizeCtx.clearRect(0,0,sizeCanvas.width,sizeCanvas.height);
+  let r = parseInt(sizeSlider.value);
+
+  // Schwarzer Punkt
+  sizeCtx.fillStyle = "black";
+  sizeCtx.beginPath();
+  sizeCtx.arc(sizeCanvas.width/2, sizeCanvas.height/2, r, 0, 2*Math.PI);
+  sizeCtx.fill();
+
+  // Zahl im Punkt
+  sizeCtx.fillStyle = "white";
+  sizeCtx.font = `${r}px Arial`;
+  sizeCtx.textAlign = 'center';
+  sizeCtx.textBaseline = 'middle';
+  sizeCtx.fillText(r, sizeCanvas.width/2, sizeCanvas.height/2);
+}
+
+drawSizePreview();
+
+sizeSlider.addEventListener("input", drawSizePreview);
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth - 20;
+  if(img) {
+    let scale = canvas.width / imgWidth;
+    canvas.height = imgHeight * scale;
+    drawAllPoints();
+  }
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+fileInput.addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  filePathSpan.textContent = file.webkitRelativePath || file.name;
+
+  const reader = new FileReader();
+  reader.onload = function(event) {
+    img = new Image();
+    img.onload = function() {
+      imgWidth = img.width;
+      imgHeight = img.height;
+
+      pointsRed = [];
+      pointsGreen = [];
+      clicksRed = 0;
+      clicksGreen = 0;
+      counterRed.textContent = `Klicks Rot: 0`;
+      counterGreen.textContent = `Klicks Grün: 0`;
+      productDiv.textContent = `Produkt: 0`;
+
+      resizeCanvas();
+    }
+    img.src = event.target.result;
+  }
+  reader.readAsDataURL(file);
+});
+
+canvas.addEventListener('click', (e) => {
+  if(!img) return;
+  let rect = canvas.getBoundingClientRect();
+  let scaleX = imgWidth / canvas.width;
+  let scaleY = imgHeight / canvas.height;
+  let x = (e.clientX - rect.left) * scaleX;
+  let y = (e.clientY - rect.top) * scaleY;
+
+  let size = parseInt(sizeSlider.value);
+
+  if(activeColor === 'red') {
+    clicksRed++;
+    pointsRed.push({x, y, size, number: clicksRed});
+    counterRed.textContent = `Klicks Rot: ${clicksRed}`;
+  } else {
+    clicksGreen++;
+    pointsGreen.push({x, y, size, number: clicksGreen});
+    counterGreen.textContent = `Klicks Grün: ${clicksGreen}`;
+  }
+  productDiv.textContent = `Produkt: ${clicksRed * clicksGreen}`;
+  drawAllPoints();
+});
+
+function drawAllPoints() {
+  if(!img) return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+  let scaleX = canvas.width / imgWidth;
+  let scaleY = canvas.height / imgHeight;
+
+  pointsRed.forEach(p => {
+    ctx.fillStyle = 'red';
+    ctx.beginPath();
+    ctx.arc(p.x * scaleX, p.y * scaleY, p.size, 0, 2*Math.PI);
+    ctx.fill();
+
+    ctx.fillStyle = 'white';
+    ctx.font = `${p.size}px Arial`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(p.number, p.x * scaleX, p.y * scaleY);
+  });
+
+  pointsGreen.forEach(p => {
+    ctx.fillStyle = 'green';
+    ctx.beginPath();
+    ctx.arc(p.x * scaleX, p.y * scaleY, p.size, 0, 2*Math.PI);
+    ctx.fill();
+
+    ctx.fillStyle = 'white';
+    ctx.font = `${p.size}px Arial`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(p.number, p.x * scaleX, p.y * scaleY);
+  });
+}
+
+redBtn.addEventListener('click', () => {
+  activeColor = 'red';
+  redBtn.classList.add('active-red');
+  greenBtn.classList.remove('active-green');
+});
+
+greenBtn.addEventListener('click', () => {
+  activeColor = 'green';
+  greenBtn.classList.add('active-green');
+  redBtn.classList.remove('active-red');
+});
+</script>
+
+</body>
+</html>
